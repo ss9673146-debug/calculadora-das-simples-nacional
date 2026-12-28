@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calculadora do DAS - Simples Nacional</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { max-width: 34rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+    h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+    p.sub { margin-top: 0; opacity: .75; }
+    form { display: grid; gap: .9rem; margin: 1.5rem 0; }
+    label { display: grid; gap: .3rem; font-weight: 600; }
+    small { font-weight: 400; opacity: .7; }
+    input, select, button { font: inherit; padding: .55rem .7rem; border-radius: .4rem; border: 1px solid #8888; }
+    button { cursor: pointer; font-weight: 600; }
+    #resultado { border: 1px solid #8886; border-radius: .5rem; padding: 1rem 1.2rem; }
+    #resultado dl { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1rem; margin: 0; }
+    #resultado dt { opacity: .75; }
+    #resultado dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+    .das { font-size: 1.3rem; font-weight: 700; }
+    .aviso { color: #b45309; }
+    .erro { color: #dc2626; }
+    footer { margin-top: 2rem; font-size: .85rem; opacity: .7; }
+  </style>
+</head>
+<body>
+  <h1>Calculadora do DAS</h1>
+  <p class="sub">Simples Nacional, Anexos I a V da LC 123/2006 (tabelas vigentes desde 2018)</p>
+
+  <form id="form">
+    <label>Anexo da atividade
+      <select id="anexo">
+        <option value="I">Anexo I - Comércio</option>
+        <option value="II">Anexo II - Indústria</option>
+        <option value="III" selected>Anexo III - Serviços e locação de bens móveis</option>
+        <option value="IV">Anexo IV - Serviços do § 5º-C</option>
+        <option value="V">Anexo V - Serviços do § 5º-I (sujeitos ao fator r)</option>
+      </select>
+    </label>
+    <label>Receita bruta dos 12 meses anteriores (RBT12)
+      <input id="rbt12" inputmode="decimal" placeholder="300.000,00" required>
+    </label>
+    <label>Receita bruta do mês
+      <input id="mes" inputmode="decimal" placeholder="30.000,00" required>
+    </label>
+    <label>Folha de salários dos 12 meses <small>(opcional, só para o fator r nos Anexos III e V)</small>
+      <input id="folha" inputmode="decimal" placeholder="84.000,00">
+    </label>
+    <button type="submit">Calcular</button>
+  </form>
+
+  <div id="resultado" hidden></div>
+
+  <footer>
+    Ferramenta de estudo. Não substitui o PGDAS-D nem a orientação de um contador.
+  </footer>
+
+  <script type="module">
+    import { calcularDas, anexoPorFatorR, formatarReais } from './src/simples.js';
+
+    const $ = (id) => document.getElementById(id);
+    const pct = (n, casas) => n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }) + '%';
+
+    $('form').addEventListener('submit', (evento) => {
+      evento.preventDefault();
+      const caixa = $('resultado');
+      caixa.hidden = false;
+      try {
+        let anexo = $('anexo').value;
+        const folha = $('folha').value.trim();
+        let nota = '';
+        if (folha) {
+          if (anexo !== 'III' && anexo !== 'V') throw new Error('O fator r só vale para atividades dos Anexos III e V.');
+          anexo = anexoPorFatorR(folha, $('rbt12').value);
+          nota = `<p>Fator r aplicado: a atividade fica no Anexo ${anexo}.</p>`;
+        }
+        const r = calcularDas({ anexo, rbt12: $('rbt12').value, receitaMes: $('mes').value });
+        caixa.innerHTML = `${nota}
+          <dl>
+            <dt>Anexo e faixa</dt><dd>${r.anexo}, ${r.faixa}ª faixa</dd>
+            <dt>Alíquota nominal</dt><dd>${pct(r.aliquotaNominal, 2)}</dd>
+            <dt>Parcela a deduzir</dt><dd>${formatarReais(BigInt(Math.round(r.parcelaDeduzir * 100)))}</dd>
+            <dt>Alíquota efetiva</dt><dd>${pct(r.aliquotaEfetiva, 4)}</dd>
+            <dt class="das">Valor do DAS</dt><dd class="das">${r.valorDasFormatado}</dd>
+          </dl>
+          ${r.avisos.map((a) => `<p class="aviso">${a}</p>`).join('')}`;
+      } catch (erro) {
+        caixa.innerHTML = '';
+        const p = document.createElement('p');
+        p.className = 'erro';
+        p.textContent = erro.message;
+        caixa.append(p);
+      }
+    });
+  </script>
+</body>
+</html>

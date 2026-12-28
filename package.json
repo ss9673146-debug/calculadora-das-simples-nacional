@@ -1,0 +1,13 @@
+{
+  "name": "calculadora-das-simples-nacional",
+  "version": "1.0.0",
+  "description": "Calcula a faixa, a alíquota efetiva e o valor do DAS do Simples Nacional (Anexos I a V da LC 123/2006).",
+  "type": "module",
+  "bin": { "das": "bin/das.js" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node bin/das.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}
